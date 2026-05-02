@@ -63,6 +63,76 @@ wellness-coach/
 
 ---
 
+## Cursor Cloud Agents API Integration
+
+The project supports automatic protocol updates via Cursor's Cloud Agents API v1.
+
+### Agent Providers
+
+Set `AGENT_PROVIDER` env var to choose the execution path:
+
+| Provider | Description | Use Case |
+|---|---|---|
+| `cursor_api` | Direct Cursor Cloud Agents API v1 | Production — automatic workflows |
+| `cursor_github` | GitHub @cursor issue mention via gh CLI | Fallback — works without API key |
+| `cached_replay` | Replay pre-captured trace JSON | Demo — instant playback |
+| `mock` | Hardcoded fake PR | Development |
+
+### Setting Up Cursor API
+
+1. Get your API key from **Cursor Dashboard → Integrations**
+2. Add to `.env`:
+   ```bash
+   CURSOR_API_KEY=your_cursor_api_key_here
+   AGENT_PROVIDER=cursor_api
+   ```
+
+### API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/agent/invoke` | Start a Cursor agent run |
+| `GET` | `/agent/stream/{id}` | SSE stream of execution events |
+
+### Supported Flows
+
+- **weekly_plan** — Generate next week's protocol based on wearables data
+- **symptom_adjustment** — Adjust protocol mid-session for reported symptoms
+
+### Example: Invoke Agent
+
+```bash
+curl -X POST http://localhost:8000/agent/invoke \
+  -H "Content-Type: application/json" \
+  -d '{"flow": "weekly_plan"}'
+```
+
+Response:
+```json
+{
+  "invocation_id": "bc-00000000-0000-0000-0000-000000000001",
+  "pr_url": "https://github.com/user/repo/pull/123",
+  "branch": "cursor/weekly_plan-1714567890",
+  "provider": "cursor_api"
+}
+```
+
+### Architecture
+
+```
+backend/agents/
+├── __init__.py         ← Factory: get_agent(provider)
+├── base.py             ← Abstract CodingAgent interface
+├── cursor_api.py       ← Cursor Cloud Agents API v1 client
+├── cursor_github.py    ← GitHub @cursor mention path
+├── cached_replay.py    ← Demo playback from JSON
+└── mock.py             ← Dev/test fake agent
+```
+
+The modular design allows swapping providers via config without touching any calling code.
+
+---
+
 ## Key Design Decisions
 
 ### Why Tavus CVI (not just audio)?
